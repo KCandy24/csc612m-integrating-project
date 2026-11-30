@@ -27,8 +27,14 @@ This also generates (n x 160) bits packed into the same 5, 32 bit integer array 
 The generation can be configurable depending on a query set (abstract vector, tag bitmask) to match a certain percentage of the search space.
 
 ## Process
+Our fused kernel checks each paper's tags first, and only reads the embedding and computes the similarity of papers that pass. Each block has 256 threads (8 warps), and the papers are split into groups of 32.
 
-TODO
+1. **Take work from the queue.** Thread 0 of each block calls `atomicAdd(queue, 8)` to claim the next 8 groups, one per warp, so no two blocks get the same papers.
+2. **Check the tags.** Each lane checks one paper, and `__ballot_sync` combines the 32 results into one 32-bit number.
+3. **Early exit.** If no paper in the group passes, the warp skips it without reading any embedding.
+4. **Score the passing papers.** The whole warp computes each dot product together, and `__shfl_down_sync` adds the partial sums.
+5. **Keep the best K.** Scores go into a 512-slot shared buffer, which is sorted with a bitonic sort and trimmed to the best K whenever it holds more than 256 entries.
+6. **Merge.** A second kernel combines every block's best K into the final top-K.
 
 ## Expected Output
 The expected output is the top-K candidate papers that contains all tags in the query
@@ -39,6 +45,8 @@ We also check for correctness by comparing the outputs of the proposed kernel ag
 Execution time comparison will also be done among naive searches, unfused searches, and industry implementation (FAISS)
 
 ## What is not working
+
+FAISS is designed only for vector searching. We implemented a tag filter as a workaround to get the same kind of outputs as other searches, so we cannot say that we were able to make a direct comparison. In this case, FAISS serves as another method for tag-filtered search, and not as a test of what it was built to do.
 
 ## Actual Output
 ```
@@ -53,8 +61,22 @@ Query 706.1306 [q-bio.NC]: 5 hits, avg 5.8283 ms over 20 runs
 ```
 
 ## Execution Time Comparison
+### Real Data (9,990 papers, K = 5)
+Mean whole-call time per query over the 10 queries.
+
+| Method | Time (ms) | Speedup vs naive CPU |
+|---|---|---|
+| Naive CPU (sequential) | 0.3578 | 1.00x |
+| Naive GPU | 0.1636 | 2.19x |
+| FAISS CPU | 0.2521 | 1.42x |
+| FAISS GPU | 0.9381 | 0.38x |
+| GPU unfused | 0.1351 | 2.65x |
+| **GPU fused** | **0.0755** | **4.74x** |
+| **GPU fused + per-warp** | **0.0518** | **6.90x** |
+
 
 ## Conclusion
+In retrieval-augmented generation (RAG), many systems need the most similar documents that also meet certain conditions, such as a subject area. We built a fused CUDA kernel that checks each document's tags first, so the embeddings of documents that fail the filter can be skipped. On the real arXiv data, the fused search was 4.7x faster than the sequential CPU search, and 31.6x faster (52x with per-warp top-K) on 1,000,000 papers from the toy dataset, while returning exactly the same results in every test. Since the gain grows with the size of the dataset, the kernel is most useful for large collections searched under strict conditions, such as access-restricted company documents, legal records, patient records, or related-work search. Future work can test it on full-scale collections, support larger K, and process several queries at once.
 
 ---
 
