@@ -24,7 +24,7 @@ public:
     struct Options {
         bool fused = true;
         bool cosine = false;
-        bool per_thread = false;  // post-optimization
+        bool per_warp = false;  // post-optimization
     };
 
     // vectors: n * dim floats, masks: n * words uint32 words, both row-major.

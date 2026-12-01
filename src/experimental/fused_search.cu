@@ -1,7 +1,7 @@
 // FusedSearch, cpu side: copies the data to the gpu once, then for each search
 // launches the kernels and copies back the final top-k
 //   fused_kernel.cuh   fused kernel (the design), fused = false is the unfused baseline
-//   fused_postopt.cuh  post-optimization: per-thread top-k arrays (per_thread)
+//   fused_postopt.cuh  post-optimization: per-warp top-k arrays (per_warp)
 #include "fused_search.h"
 
 #include <cuda_runtime.h>
@@ -12,11 +12,11 @@
 #include <stdexcept>
 #include <string>
 
-#define CUDA_CHECK(call)                                                           
-    do {                                                                           
-        cudaError_t err_ = (call);                                                 
-        if (err_ != cudaSuccess)                                                   
-            throw std::runtime_error(std::string(#call) + ": " + cudaGetErrorString(err_)); 
+#define CUDA_CHECK(call)                                                           \
+    do {                                                                           \
+        cudaError_t err_ = (call);                                                 \
+        if (err_ != cudaSuccess)                                                   \
+            throw std::runtime_error(std::string(#call) + ": " + cudaGetErrorString(err_)); \
     } while (0)
 
 #include "fused_kernel.cuh"
@@ -33,8 +33,9 @@ FusedSearch::FusedSearch(const float *vectors, const uint32_t *masks, int n, int
     CUDA_CHECK(cudaGetDevice(&device));
     CUDA_CHECK(cudaDeviceGetAttribute(&sms, cudaDevAttrMultiProcessorCount, device));
 
-    // enough blocks to fill the GPU, but no more than one warp per document
-    blocks_ = std::min((n + WARPS_PER_BLOCK - 1) / WARPS_PER_BLOCK, sms * 8);
+    // enough blocks to fill the GPU, but no more blocks than there is work for:
+    // one block takes 8 groups of 32 papers (256 papers) per turn
+    blocks_ = std::min((n + GROUP * WARPS_PER_BLOCK - 1) / (GROUP * WARPS_PER_BLOCK), sms * 8);
 
     // masks transposed on the cpu (SoA): word w of doc i goes to w * n + i
     uint32_t *masks_t = new uint32_t[(size_t)n * words];
@@ -103,10 +104,10 @@ int FusedSearch::search(const float *query, const uint32_t *query_mask, int k, c
 
     CUDA_CHECK(cudaMemsetAsync(d_queue_, 0, sizeof(int)));  // the document queue starts at 0
     CUDA_CHECK(cudaEventRecord(start_));                    // gpu timer start
-    if (options.per_thread) {
-        search_kernel_per_thread<<<blocks_, THREADS>>>(d_vectors_, d_masks_, d_masks_t_, n_, dim_, stride_, words_,
-                                                       qa, k, d_ids_, d_scores_, d_queue_, options.fused, options.cosine);
-        merge_kernel_per_thread<<<1, WARP>>>(d_ids_, d_scores_, blocks_ * k, k, d_result_);
+    if (options.per_warp) {
+        search_kernel_per_warp<<<blocks_, THREADS>>>(d_vectors_, d_masks_, d_masks_t_, n_, dim_, stride_, words_,
+                                                     qa, k, d_ids_, d_scores_, d_queue_, options.fused, options.cosine);
+        merge_kernel_per_warp<<<1, WARP>>>(d_ids_, d_scores_, blocks_ * k, k, d_result_);
     } else {
         search_kernel<<<blocks_, THREADS>>>(d_vectors_, d_masks_, d_masks_t_, n_, dim_, stride_, words_,
                                             qa, k, d_ids_, d_scores_, d_queue_, options.fused, options.cosine);

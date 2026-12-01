@@ -1,4 +1,4 @@
-// post-optimization: per-thread top-k arrays
+// post-optimization: per-warp top-k arrays
 // same as the fused kernel, except:
 // - each warp keeps its own sorted list instead of a shared buffer, so no sorting together
 // - each warp takes papers from the queue on its own, no waiting for the block
@@ -19,9 +19,9 @@ __host__ __device__ void insert(int *ids, float *scores, int &count, int k, int 
 }
 
 // step 1: each warp finds its own best k
-__global__ void search_kernel_per_thread(const float *vectors, const uint32_t *masks, const uint32_t *masks_t,
-                                         int n, int dim, int stride, int words, QueryArgs qa, int k,
-                                         int *out_ids, float *out_scores, int *queue, bool fused, bool cosine) {
+__global__ void search_kernel_per_warp(const float *vectors, const uint32_t *masks, const uint32_t *masks_t,
+                                       int n, int dim, int stride, int words, QueryArgs qa, int k,
+                                       int *out_ids, float *out_scores, int *queue, bool fused, bool cosine) {
     __shared__ float query[FusedSearch::MAX_DIM];
     __shared__ uint32_t qmask[FusedSearch::MAX_WORDS];
     __shared__ int list_ids[WARPS_PER_BLOCK][FusedSearch::MAX_K];  // one list per warp
@@ -85,8 +85,8 @@ __global__ void search_kernel_per_thread(const float *vectors, const uint32_t *m
 }
 
 // step 2: one warp combines all blocks' best k
-__global__ void merge_kernel_per_thread(const int *cand_ids, const float *cand_scores, int total, int k,
-                                        FusedSearch::Result *result) {
+__global__ void merge_kernel_per_warp(const int *cand_ids, const float *cand_scores, int total, int k,
+                                      FusedSearch::Result *result) {
     __shared__ int list_ids[WARP][FusedSearch::MAX_K];  // one list per lane
     __shared__ float list_scores[WARP][FusedSearch::MAX_K];
     __shared__ int list_count[WARP];

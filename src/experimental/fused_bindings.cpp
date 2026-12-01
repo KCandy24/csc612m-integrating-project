@@ -24,17 +24,17 @@ PYBIND11_MODULE(fused_search, m) {
                                                       (int)vectors.shape(1), (int)masks.shape(1));
              }),
              py::arg("vectors"), py::arg("masks"))
-        // search(query, query_mask, k, fused=True, cosine=False, per_thread=False)
+        // search(query, query_mask, k, fused=True, cosine=False, per_warp=False)
         // -> (ids, scores), best first
         .def("search",
              [](FusedSearch &self, FloatArray query, MaskArray query_mask, int k, bool fused, bool cosine,
-                bool per_thread) {
+                bool per_warp) {
                  if (query.size() != self.dim() || query_mask.size() != self.words())
                      throw std::invalid_argument("query must have D values, query_mask W words");
                  FusedSearch::Options options;
                  options.fused = fused;
                  options.cosine = cosine;
-                 options.per_thread = per_thread;
+                 options.per_warp = per_warp;
                  // room for k results, then trim to how many were found
                  std::vector<int> ids(k > 0 ? k : 0);
                  std::vector<float> scores(ids.size());
@@ -44,6 +44,6 @@ PYBIND11_MODULE(fused_search, m) {
                  return py::make_tuple(ids, scores);
              },
              py::arg("query"), py::arg("query_mask"), py::arg("k"), py::arg("fused") = true,
-             py::arg("cosine") = false, py::arg("per_thread") = false)
+             py::arg("cosine") = false, py::arg("per_warp") = false)
         .def_property_readonly("last_kernel_ms", &FusedSearch::last_kernel_ms);
 }
