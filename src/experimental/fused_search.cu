@@ -12,11 +12,11 @@
 #include <stdexcept>
 #include <string>
 
-#define CUDA_CHECK(call)                                                           \
-    do {                                                                           \
-        cudaError_t err_ = (call);                                                 \
-        if (err_ != cudaSuccess)                                                   \
-            throw std::runtime_error(std::string(#call) + ": " + cudaGetErrorString(err_)); \
+#define CUDA_CHECK(call)                                                           
+    do {                                                                           
+        cudaError_t err_ = (call);                                                 
+        if (err_ != cudaSuccess)                                                   
+            throw std::runtime_error(std::string(#call) + ": " + cudaGetErrorString(err_)); 
     } while (0)
 
 #include "fused_kernel.cuh"
