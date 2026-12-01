@@ -1,6 +1,8 @@
 # Final Milestone: Fused CUDA Kernel for High-Throughput Vector Search
 
 **Link to source code: [CSC612M_G4_Integrating_Project_refactored_nsys.ipynb](https://drive.google.com/file/d/1PPxittdIOG6uX1lgiB1YuC-JODCu1aJ1/view?usp=sharing)**
+**Link to presentation slides: [CSC612M_G4_Integrating_Project](https://canva.link/b9nnlpkci4cshh4)**
+
 ## Abstract
 Advances in Large Language Models accelerate Retrieval-Augmented Generation (RAG) adoption, driving semantic search workloads that combine vector similarity with relational metadata filters. Existing GPU libraries handle these through post-filtering, which wastes resources on non-matching vectors that risks incomplete top-$K$ results, or pre-filtering, which breaks memory coalescing via non-contiguous vectors. To address these, we designed a single-pass, fused CUDA kernel that integrates bitmask metadata evaluation directly with cosine similarity computation using warp-synchronized early exits, alongside a per-warp top-$K$ variant that eliminates block-wide sorting overhead. We evaluate our kernels against naive CPU/GPU baselines, an unfused post-filtering GPU kernel, and industry-standard FAISS (CPU and GPU) on an arXiv corpus for correctness, and on synthetic generated datasets up to 1,000,000 vectors for scaling. On the arXiv corpus, our per-warp fused kernel achieves 100%, while outperforming sequential CPU, FAISS CPU, and FAISS GPU by 6.9x, 4.9x, and 18.1x, respectively. At 1,000,000 vectors and 1% filter selectivity, fused kernel yields a 22x kernel speedup over unfused post-filtering, with speedups of 31.6x (fused) and 52x (per-warp) over sequential CPU search.
 
