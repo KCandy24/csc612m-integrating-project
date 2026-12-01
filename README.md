@@ -63,23 +63,29 @@ Query 706.1306 [q-bio.NC]: 5 hits, avg 5.8283 ms over 20 runs
 
 ## Screenshot from Jupyter Notebook
 
+![alt text](images/cpu-execution.png)
 
-![alt text](image.png)
+## Comparison
 
-## Execution Time Comparison
-### Real Data (9,990 papers, K = 5)
-Mean whole-call time per query over the 10 queries.
+### Execution Time
+On the real arXiv data, GPU fused + per-warp leads, while FAISS GPU has the highest mean latency. CPU implementations follow FAISS GPU. On the toy data, CPU implementations take the longest time, while GPU implementations show their advantage on bigger datasets.
+![alt text](images/execution-time.png)
 
-| Method | Time (ms) | Speedup vs naive CPU |
-|---|---|---|
-| Naive CPU (sequential) | 0.3578 | 1.00x |
-| Naive GPU | 0.1636 | 2.19x |
-| FAISS CPU | 0.2521 | 1.42x |
-| FAISS GPU | 0.9381 | 0.38x |
-| GPU unfused | 0.1351 | 2.65x |
-| **GPU fused** | **0.0755** | **4.74x** |
-| **GPU fused + per-warp** | **0.0518** | **6.90x** |
+### Pass Rate Sweep
+Scaling pass rate at K = 5 on 1,000,000 papers shows that the stricter the filter, the more fusion saves
+![alt text](images/pass-rate.png)
 
+### Pass Rate Sweep
+Scaling dataset size at K = 5 at 1% pass shows that the bigger the dataset, the bigger the gain
+![alt text](images/dataset-size.png)
+
+### K Sweep (real arXiv dataset)
+Increasing K on the real data (9,990 papers) shows that per-warp is better at lower K, and bitonic performs better at higher K
+![alt text](images/k-real.png)
+
+### K Sweep (toy dataset)
+Increasing K on the toy data (1,000,000 papers, 10% pass) shows that per-warp is better at lower K, and bitonic performs better at higher K
+![alt text](images/k-toy.png)
 
 ## Conclusion
 In retrieval-augmented generation (RAG), many systems need the most similar documents that also meet certain conditions, such as a subject area. We built a fused CUDA kernel that checks each document's tags first, so the embeddings of documents that fail the filter can be skipped. On the real arXiv data, the fused search was 4.7x faster than the sequential CPU search, and 31.6x faster (52x with per-warp top-K) on 1,000,000 papers from the toy dataset, while returning exactly the same results in every test. Since the gain grows with the size of the dataset, the kernel is most useful for large collections searched under strict conditions, such as access-restricted company documents, legal records, patient records, or related-work search. Future work can test it on full-scale collections, support larger K, and process several queries at once.
