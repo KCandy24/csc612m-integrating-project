@@ -1,8 +1,8 @@
 # Final Milestone: Fused CUDA Kernel for High-Throughput Vector Search
 
-**Link to source code: [CSC612M_G4_Integrating_Project_refactored.ipynb](https://drive.google.com/file/d/1PPxittdIOG6uX1lgiB1YuC-JODCu1aJ1/view?usp=sharing)**
+**Link to source code: [CSC612M_G4_Integrating_Project_refactored_nsys.ipynb](https://drive.google.com/file/d/1PPxittdIOG6uX1lgiB1YuC-JODCu1aJ1/view?usp=sharing)**
 ## Abstract
-Advances in Large Language Models accelerate Retrieval-Augmented Generation (RAG) adoption, driving semantic search workloads that combine vector similarity with relational metadata filters. Existing GPU libraries handle these through post-filtering, which wastes resources on non-matching vectors that risks incomplete top-$K$ results, or pre-filtering, which breaks memory coalescing via non-contiguous vectors. To address these, we designed a single-pass, fused CUDA kernel that integrates bitmask metadata evaluation directly with cosine similarity computation using warp-synchronized early exits, alongside a per-warp top-$K$ variant that eliminates block-wide sorting overhead. We evaluate our kernels against naive CPU/GPU baselines, an unfused post-filtering GPU kernel, and industry-standard FAISS (CPU and GPU) on an arXiv corpus for correctness, and on synthetic generated datasets up to 1,000,000 vectors for scaling. On the arXiv corpus, our per-warp fused kernel achieves 100%, while outperforming sequential CPU, FAISS CPU, and FAISS GPU by 6.9${\times}$, 4.9${\times}$, and 18.1${\times}$, respectively. At 1,000,000 vectors and 1% filter selectivity, fused kernel yields a 22${\times}$ kernel speedup over unfused post-filtering, with speedups of 31.6${\times}$ (fused) and 52${\times}$ (per-warp) over sequential CPU search.
+Advances in Large Language Models accelerate Retrieval-Augmented Generation (RAG) adoption, driving semantic search workloads that combine vector similarity with relational metadata filters. Existing GPU libraries handle these through post-filtering, which wastes resources on non-matching vectors that risks incomplete top-$K$ results, or pre-filtering, which breaks memory coalescing via non-contiguous vectors. To address these, we designed a single-pass, fused CUDA kernel that integrates bitmask metadata evaluation directly with cosine similarity computation using warp-synchronized early exits, alongside a per-warp top-$K$ variant that eliminates block-wide sorting overhead. We evaluate our kernels against naive CPU/GPU baselines, an unfused post-filtering GPU kernel, and industry-standard FAISS (CPU and GPU) on an arXiv corpus for correctness, and on synthetic generated datasets up to 1,000,000 vectors for scaling. On the arXiv corpus, our per-warp fused kernel achieves 100%, while outperforming sequential CPU, FAISS CPU, and FAISS GPU by 6.9x, 4.9x, and 18.1x, respectively. At 1,000,000 vectors and 1% filter selectivity, fused kernel yields a 22x kernel speedup over unfused post-filtering, with speedups of 31.6x (fused) and 52x (per-warp) over sequential CPU search.
 
 ## Dataset Details: ArXiv on Kaggle
 For nearly 30 years, ArXiv has served the public and research communities by providing open access to scholarly articles across physics, computer science, and the many disciplines in between, including math, statistics, electrical engineering, quantitative biology, and economics.
@@ -13,7 +13,7 @@ A toy dataset generator (`generate_data.py`) was also created to produce random 
 
 ## Input
 
-### Real Datasaet
+### Real Dataset
 Using the arXiv dataset from Kaggle, the following attributes are extracted from the data: abstract, categories, and id.
 
 The abstract is then transformed into a (1 x 384) vector through a sentence transformer from hugging face `sentence-transformers/all-MiniLM-L6-v2`.
@@ -21,9 +21,9 @@ The abstract is then transformed into a (1 x 384) vector through a sentence tran
 The categories are turned into tags that are packed into a mask using 160 bits through an array of 5, 32 bit integers since the first 10000 rows of the dataset only contains 143 unique categories. A query also is passed as input with a (1 x 384) abstract vector and the tag bitmask.
 
 ### Toy Dataset
-The toy dataset is through the generate_data.py module that produces an (n x 384) matrix that emulates the same matrix formed by the documents of the real dataset. This is done to compare performance in larger datasets.
+The toy dataset is through the `generate_data.py` module that produces an (n x 384) matrix that emulates the same matrix formed by the documents of the real dataset. This is done to compare performance in larger datasets.
 
-This also generates (n x 160) bits packed into the same 5, 32 bit integer array to also emulate the tags from the real dataset.
+This also generates (n x 160) bits packed into the same five, 32-bit integer array to also emulate the tags from the real dataset.
 
 The generation can be configurable depending on a query set (abstract vector, tag bitmask) to match a certain percentage of the search space.
 
@@ -60,6 +60,11 @@ Query 706.1306 [q-bio.NC]: 5 hits, avg 5.8283 ms over 20 runs
   706.0163  0.530676  q-bio.NC q-bio.OT
   704.3005  0.496486  q-bio.NC cond-mat.dis-nn
 ```
+
+## Screenshot from Jupyter Notebook
+
+
+![alt text](image.png)
 
 ## Execution Time Comparison
 ### Real Data (9,990 papers, K = 5)
@@ -112,8 +117,8 @@ uv run python src\main.py
 
 ## Midproject Milestones
 - [x] **Build document metadata parser/tokenizer for embedding**: Use existing conversions to transform documents into dense arrays of embeddings.
-- [ ]**Develop a fused kernel design**: Multi-threaded implementation of metadata and embedding filtering to the document data. Each thread checks documents from a shared document queue.
-- [ ]**Post-optimization**: Handle "Warp Divergence" by clustering and optimize Top-K matches by using per thread arrays.
+- [ ] **Develop a fused kernel design**: Multi-threaded implementation of metadata and embedding filtering to the document data. Each thread checks documents from a shared document queue.
+- [ ] **Post-optimization**: Handle "Warp Divergence" by clustering and optimize Top-K matches by using per thread arrays.
 
 ## Done Milestones
 ### Dataset Details: ArXiv on Kaggle
@@ -121,7 +126,7 @@ For nearly 30 years, ArXiv has served the public and research communities by pro
 
 
 ### Embeddings
-The abstract of each paper was converted by the all-MiniLM-L6-v2 sentence-transformer into a 384-dimensional float vector. The model works by mapping each abstract to a point in a 384-dimensional vector space. Semantically related abstracts are mapped to nearby points within the space. These document and query embeddings are the inputs that the vector search will compute similarity on. Embeddings are exported into a parquet file to be loaded for reusability and to avoid re- encoding the dataset. The dataset is split to 10 query and 9990 search documents
+The abstract of each paper was converted by the all-MiniLM-L6-v2 sentence-transformer into a 384-dimensional float vector. The model works by mapping each abstract to a point in a 384-dimensional vector space. Semantically related abstracts are mapped to nearby points within the space. These document and query embeddings are the inputs that the vector search will compute similarity on. Embeddings are exported into a parquet file to be loaded for reusability and to avoid re- encoding the dataset. The dataset was split into 10 query documents to be used against 9990 search documents.
 
 ### Naive Search
 A CPU brute-force baseline that scores each document with a 384-dimension dot product, applies the tag filter, and keeps the top K.
@@ -147,12 +152,12 @@ public:
     - Load the 384-dimensional document vectors and 5 element arrays into GPU memory in a SOA layout.
     - Check category arrays before computation of dot-product similarity
     - Top-K results should be obtained
-2. Testing and Comparison across baselines
+2. Testing and Comparison across baselines - 
 We will compare the performance of the fused kernel with the following baselines and implementations provided the dataset:
     - Naive Search (CPU Version)
     - Naive Search (GPU Version)
     - Meta FAISS standard
-3. Post-Optimization
+3. Post-Optimization - 
 We will perform post-optimization by reducing warp divergence, tuning the memory access pattern of the SoA layout for coalesced reads, and optimizing top-K selection
 ---
 
@@ -166,23 +171,23 @@ This project proposes a single-pass, fused custom CUDA kernel that evaluates met
 ## Description of your proposed project
 ### What are the inputs to your project?
 	
-High-dimensional floating-point array representing N document vectors stored in GPU VRAM
-Metadata bitmask array where individual bits represent categorical attributes
-Query vector along with a target search bitmask representing the required filtering constraints
+- High-dimensional floating-point array representing N document vectors stored in GPU VRAM
+- Metadata bitmask array where individual bits represent categorical attributes
+- Query vector along with a target search bitmask representing the required filtering constraints
 	
-### Propose process
+### Proposed process
 1. What processes will be parallelized using SIMT (GPU/CUDA) or SIMD-based AVX/AVX2/AVX512 assembly project?
 
-Warp-Synchronized Metadata Evaluation
+- **Warp-Synchronized Metadata Evaluation**: 
 Parallel bitwise and evaluate document metadata bitmasks across GPU threads
 
-Vector Distance Arithmetic 
+- **Vector Distance Arithmetic**: 
 Fused dot-product and norm calculations for cosine similarity across vector dimensions
 
-In-register score Reduction
+- **In-register score Reduction**:
 Parallel reduction of partial vector dot-products using CUDA warp-shuffle primitives (__shfl_down_sync)
 
-Parallel Top-K Candidates Selection
+- **Parallel Top-K Candidates Selection**
 Parallel bitonic sort across thread blocks to isolage the top-K highest similarity scores 
 		
 2. What existing implementations have been done with the proposed process (i.e., related works)? How would it differ from your proposed implementation if it has been parallelized?
@@ -194,13 +199,13 @@ Our implementation differs by fusing the relational metadata check directly into
 3. Discuss plans on how to parallelize your proposed process.
 Data Layout Optimization: Transform input embeddings into a contiguous Structure of Arrays (SoA) format aligned to 128-byte boundaries to ensure coalesced memory reads across CUDA threads
 
-Grid and Block Mapping: Launch a CUDA grid where 1 CUDA Thread block processes a chunk of document vectors, mapping individual threads to vector dimensions
+- **Grid and Block Mapping**: Launch a CUDA grid where 1 CUDA Thread block processes a chunk of document vectors, mapping individual threads to vector dimensions
 
-Early-Exit bitmask evaluation: Thread 0 of each warp evaluates the required bitmask using bitwise AND. If all document candidates within a warp fail the filter, they are immediately “returned”, skipping the floating-point execution entirely
+- **Early-Exit bitmask evaluation**: Thread 0 of each warp evaluates the required bitmask using bitwise AND. If all document candidates within a warp fail the filter, they are immediately “returned”, skipping the floating-point execution entirely
 
-Fused Dot-Product & Warp Reduction: For passing vectors, threads compute element-wise multiplication in parallel registers and sum them across the warp using CUDA intrinsics without using slow global memory
+- **Fused Dot-Product & Warp Reduction**: For passing vectors, threads compute element-wise multiplication in parallel registers and sum them across the warp using CUDA intrinsics without using slow global memory
 
-Top-K Bitonic Sort: Leverages bitonic sorting to isolate highest scores before returning results to the host CPU
+- **Top-K Bitonic Sort**: Leverages bitonic sorting to isolate highest scores before returning results to the host CPU
 
 4. What other processes are in the project but will not be parallelized?
 
@@ -225,5 +230,19 @@ Top-K Bitonic Sort: Leverages bitonic sorting to isolate highest scores before r
 * Post-optimization: Handle "Warp Divergence" by clustering and optimize Top-K matches by using per thread arrays.
 
 ## References: 
-* Johnson, J., Douze, M., & Jégou, H. (2019). Billion-scale similarity search with GPUs. IEEE Transactions on Big Data, 7(3), 535-547. (Foundational paper for Meta FAISS GPU vector search principles). arXiv:1702.08734
-* NVIDIA Corporation. (2024). NVIDIA cuVS: Vector Search and Clustering on GPUs. Developer Documentation & Tech Blog.
+* [1] [n.d.]. all-minilm-L6-V2. https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2
+* [2] arXiv.org submitters. 2024. arXiv Dataset. doi:10.34740/KAGGLE/DSV/7548853
+* [3] Tri Dao, Daniel Y. Fu, Stefano Ermon, Atri Rudra, and Christopher Ré. 2022. FlashAttention: Fast and Memory-Efficient Exact Attention with IO-Awareness. In Advances in Neural Information Processing Systems, S. Koyejo, S. Mohamed, A. Agarwal, D. Belgrave, K. Cho, and A. Oh (Eds.), Vol. 35. Curran Associates,
+Inc., 16344–16359.
+* [4] Gaurav Gupta, Jonah Yi, Benjamin Coleman, Chen Luo, Vihan Lakshman, and Anshumali Shrivastava. 2023. CAPS: A Practical Partition Index for Filtered Similarity Search. arXiv:2308.15014 doi:10.48550/arxiv.2308.15014
+* [5] Chao Jin, Zili Zhang, Xuanlin Jiang, Fangyue Liu, Shufan Liu, Xuanzhe Liu, and Xin Jin. 2026. RAGCache: Efficient Knowledge Caching for Retrieval-Augmented Generation. ACM Transactions on Computer Systems 44, 1, Article 2 (Feb. 2026), 27 pages. doi:10.1145/3768628
+* [6] Jeff Johnson, Matthijs Douze, and Hervé Jégou. 2017. Billion-scale similarity search with GPUs. arXiv:1702.08734 [cs.CV] doi:10.48550/arxiv.1702.08734
+* [7] Patrick Lewis, Ethan Perez, Aleksandra Piktus, Fabio Petroni, Vladimir Karpukhin, Naman Goyal, Heinrich Küttler, Mike Lewis, Wen-tau Yih, Tim Rocktäschel, Sebastian Riedel, and Douwe Kiela. 2020. Retrieval-Augmented Generation for Knowledge-Intensive NLP Tasks. In Advances in Neural Information Processing Systems, H. Larochelle, M. Ranzato, R. Hadsell, M.F. Balcan, and H. Lin (Eds.),
+Vol. 33. Curran Associates, Inc., 9459–9474. https://proceedings.neurips.cc/paper_files/paper/2020/file/6b493230205f780e1bc26945df7481e5-Paper.pdf
+* [8] Hiroyuki Ootomo, Akira Naruse, Corey Nolet, Ray Wang, Tamas Feher, and Yong Wang. 2024. CAGRA: Highly Parallel Graph Construction and Approximate Nearest Neighbor Search for GPUs . In 2024 IEEE 40th International Conference on Data Engineering (ICDE). IEEE Computer Society, Los Alamitos, CA, USA,
+4236–4247. doi:10.1109/ICDE60146.2024.00323
+* [9] Liana Patel, Peter Kraft, Carlos Guestrin, and Matei Zaharia. 2024. ACORN: Performant and Predicate-Agnostic Search Over Vector Embeddings and Structured Data. Proceedings of the ACM on Management of Data 2 (2024), 1–27. doi:10.1145/3654923
+* [10] Yuchen Peng, Dingyu Yang, Zhaojing Xie, Ji Sun, Lidan Shou, Ke Chen, and Gang Chen. 2026. SVFusion: A CPU-GPU Co-Processing Architecture for Large-Scale Real-Time Vector Search. arXiv:2601.08528 [cs.DB] doi:10.48550/arXiv.2601.08528
+* [11] Rajneesh Verma, Binod Kumar Mishra, Aditya Raj, Varun Garg, and Aakash Kumar. 2025. Enhancing Multi-Document Retrieval Through FAISS Vector Search and NVIDIA NeMo Integration. In 2025 International Conference on Innovations and Emerging Technologies In AI Communication Systems (IETACS). 1366–1372.
+doi:10.1109/IETACS68750.2025.11385476
+* [12] Jingyi Xi, Chenghao Mo, Benjamin Karsin, Artem Chirkin, Mingqin Li, and Minjia Zhang. 2025. VecFlow: A High-Performance Vector Data Management System for Filtered-Search on GPUs. arXiv:2506.00812 doi:10.48550/arxiv.2506.00812
